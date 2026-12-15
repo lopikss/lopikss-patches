@@ -33,19 +33,10 @@ jobs:
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           (yes || true) | "$MANAGER" --sdk_root="$SDK" --licenses > /tmp/sdk-licenses.log
-          "$MANAGER" --sdk_root="$SDK" --list --channel=3 > /tmp/sdk-packages.txt
-          grep -E 'platforms;android-' /tmp/sdk-packages.txt || true
-          if [ -f "$SDK/platforms/android-37/android.jar" ] || "$MANAGER" --sdk_root="$SDK" --channel=3 "platforms;android-37"; then
-            COMPILE_SDK=37
-          else
-            COMPILE_SDK=36
-            if [ ! -f "$SDK/platforms/android-36/android.jar" ]; then
-              "$MANAGER" --sdk_root="$SDK" --channel=3 "platforms;android-36"
-            fi
-          fi
-          test -f "$SDK/platforms/android-$COMPILE_SDK/android.jar"
-          echo "COMPILE_SDK=$COMPILE_SDK" >> "$GITHUB_ENV"
-          echo "Using Android SDK $COMPILE_SDK"
+          "$MANAGER" --sdk_root="$SDK" --channel=3 "platforms;android-37.0"
+          test -f "$SDK/platforms/android-37.0/android.jar"
+          echo "COMPILE_SDK=37" >> "$GITHUB_ENV"
+          echo "Using Android SDK 37.0"
       - name: Apply OCR and matching fix
         working-directory: upstream
         run: |
