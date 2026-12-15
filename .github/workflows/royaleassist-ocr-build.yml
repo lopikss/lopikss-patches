@@ -33,13 +33,25 @@ jobs:
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           (yes || true) | "$MANAGER" --sdk_root="$SDK" --licenses > /tmp/sdk-licenses.log
-          "$MANAGER" --sdk_root="$SDK" "platforms;android-37" "platform-tools"
-          ls "$SDK/platforms/android-37/android.jar"
+          "$MANAGER" --sdk_root="$SDK" --list --channel=3 > /tmp/sdk-packages.txt
+          grep -E 'platforms;android-' /tmp/sdk-packages.txt || true
+          if [ -f "$SDK/platforms/android-37/android.jar" ] || "$MANAGER" --sdk_root="$SDK" --channel=3 "platforms;android-37"; then
+            COMPILE_SDK=37
+          else
+            COMPILE_SDK=36
+            if [ ! -f "$SDK/platforms/android-36/android.jar" ]; then
+              "$MANAGER" --sdk_root="$SDK" --channel=3 "platforms;android-36"
+            fi
+          fi
+          test -f "$SDK/platforms/android-$COMPILE_SDK/android.jar"
+          echo "COMPILE_SDK=$COMPILE_SDK" >> "$GITHUB_ENV"
+          echo "Using Android SDK $COMPILE_SDK"
       - name: Apply OCR and matching fix
         working-directory: upstream
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import os
           base = 'shared/src/commonMain/kotlin/com/macle/royaleassist/'
           android = 'androidApp/src/main/java/com/macle/royaleassist/'
           def edit(path, old, new):
@@ -107,6 +119,8 @@ jobs:
                   } != true) return null
                   Hit(m.item.entity, result, m.nameDistance, m.clanDistance, now - m.item.entity.createdAt, list.size)''')
           edit('androidApp/build.gradle.kts', 'versionName = "0.1.0"', 'versionName = "0.1.0-ocr-fix"')
+          for gradle in ('androidApp/build.gradle.kts', 'shared/build.gradle.kts'):
+              edit(gradle, 'compileSdk = 37', 'compileSdk = ' + os.environ['COMPILE_SDK'])
           PY
       - name: Build signed release APK
         working-directory: upstream
