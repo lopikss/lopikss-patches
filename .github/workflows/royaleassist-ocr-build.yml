@@ -109,9 +109,17 @@ jobs:
                       com.macle.royaleassist.lookup.LookupChain.screenIdentityMatches(it, result.query, result.hint)
                   } != true) return null
                   Hit(m.item.entity, result, m.nameDistance, m.clanDistance, now - m.item.entity.createdAt, list.size)''')
-          edit('androidApp/build.gradle.kts', 'versionName = "0.1.0"', 'versionName = "0.1.0-ocr-fix"')
+          edit('androidApp/build.gradle.kts', 'versionName = "0.1.0"', 'versionName = "0.1.1-deck-only"')
           for gradle in ('androidApp/build.gradle.kts', 'shared/build.gradle.kts'):
               edit(gradle, 'compileSdk = 37', 'compileSdk = ' + os.environ['COMPILE_SDK'])
+          edit(base+"overlay/OverlayUi.kt", "import androidx.compose.foundation.clickable", "import androidx.compose.foundation.clickable\nimport androidx.compose.foundation.combinedClickable\nimport androidx.compose.foundation.ExperimentalFoundationApi")
+          edit(base+"overlay/OverlayUi.kt", "@Composable\nfun Panel(", "@OptIn(ExperimentalFoundationApi::class)\n@Composable\nfun Panel(")
+          edit(base+"overlay/OverlayUi.kt", "    if (deckOnly && !pinned && decks.isNotEmpty()) {", "    // The floating overlay must stay minimal even when pinned.\n    if (deckOnly && showCloseHint) {\n        val mini = RoundedCornerShape(8.dp)\n        val maxW = maxWidthDp ?: overlayMaxWidthDp(screenWidthDp(scale), scale)\n        val iconDp = miniDeckIconDp(maxW, false)\n        val page = deckPageIndex(deckIndex, decks.size)\n        val r = (state as? PanelState.Result)?.result\n        val tag = r?.stats?.tag ?: r?.hit?.tag\n        Column(\n            Modifier\n                .width(miniDeckWidthDp(iconDp, false).dp)\n                .graphicsLayer { this.alpha = alpha }\n                .clip(mini)\n                .background(Royal.Night.copy(alpha = 0.85f))\n                .border(1.dp, Royal.Gold.copy(alpha = if (pinned) 0.8f else 0.35f), mini)\n                .combinedClickable(\n                    onClick = {\n                        if (!pinned) onPin()\n                        else if (decks.size > 1) onDeckStep?.invoke(if (page == decks.lastIndex) -page else 1)\n                    },\n                    onLongClick = onClose,\n                )\n                .padding(MINI_DECK_GAP),\n            horizontalAlignment = Alignment.CenterHorizontally,\n            verticalArrangement = Arrangement.spacedBy(4.dp),\n        ) {\n            if (decks.isNotEmpty()) {\n                DeckGrid(decks[page], showLevels = false, gap = MINI_DECK_GAP)\n            }\n            PillButton(\"Refresh\", primary = true) {\n                if (decks.isNotEmpty() && tag != null && onRefresh != null) onRefresh(tag)\n                else onRetry?.invoke()\n            }\n        }\n        return\n    }\n    if (deckOnly && !pinned && decks.isNotEmpty()) {")
+          edit(base+"ui/SetupScreen.kt", "The card shows the opponent's recent unique decks (card icons only) instead of stats. Pin it to see levels, when each deck was played, and the stats.", "Shows only card icons and Refresh, even when pinned. Tap the pinned cards to cycle decks; hold the panel to close it.")
+          edit(android+"overlay/OverlayService.kt", "if (old.scale != p.scale) { clampBubble(); positionPanel() }", "if (old.scale != p.scale || old.deckOnly != p.deckOnly) { clampBubble(); positionPanel() }")
+          edit(android+"overlay/OverlayService.kt", "val miniW = miniDeckWidthDp(miniDeckIconDp(maxPanelWidthDp(), paged), paged)", "val miniW = miniDeckWidthDp(miniDeckIconDp(maxPanelWidthDp(), false), false)")
+          edit(android+"overlay/OverlayService.kt", "private fun isMiniDeck() = prefs.value.deckOnly && !pinned.value &&\n        decksFor((panel.value as? PanelState.Result)?.result, prefs.value.decksToShow).isNotEmpty()", "private fun isMiniDeck() = prefs.value.deckOnly")
+          edit('androidApp/build.gradle.kts', 'versionCode = 1', 'versionCode = 2')
           PY
       - name: Build signed release APK
         working-directory: upstream
@@ -119,6 +127,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: royaleAssist-0.1.0-ocr-fix
+          name: royaleAssist-0.1.1-deck-only
           path: upstream/androidApp/build/outputs/apk/release/*.apk
           if-no-files-found: error
